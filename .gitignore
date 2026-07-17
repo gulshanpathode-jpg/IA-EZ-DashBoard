@@ -1,0 +1,19 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next
+/out
+
+# env — contains the DB password, never commit
+.env
+.env.local
+.env*.local
+
+# local context / db dumps with real data
+CLAUDE.md
+schema-report.txt
+
+# misc
+.DS_Store
+*.log
