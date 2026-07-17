@@ -122,6 +122,31 @@ export default function RunDetail({ resultId, onClose }) {
 
         {data && (
           <>
+            {m.totalS != null && m.totalS > 0 && (() => {
+              const image = Math.max(0, m.imageS || 0);
+              const qwen = Math.max(0, m.qwenS || 0);
+              const other = Math.max(0, Math.round((m.totalS - image - qwen) * 100) / 100);
+              const sum = image + qwen + other || 1;
+              const pct = (v) => `${Math.max(1.5, (v / sum) * 100)}%`;
+              return (
+                <div className="stagebar-wrap">
+                  <div className="stagebar-cap">
+                    <span>Stage composition</span>
+                    <span>{m.totalS}s total</span>
+                  </div>
+                  <div className="stagebar">
+                    <span className="seg-img" style={{ width: pct(image) }} />
+                    <span className="seg-qwen" style={{ width: pct(qwen) }} />
+                    <span className="seg-other" style={{ width: pct(other) }} />
+                  </div>
+                  <div className="stagebar-legend">
+                    <span className="item"><span className="swatch seg-img" /> Image ref. <b>{image}s</b></span>
+                    <span className="item"><span className="swatch seg-qwen" /> Qwen <b>{qwen}s</b></span>
+                    <span className="item"><span className="swatch seg-other" /> Other <b>{other}s</b></span>
+                  </div>
+                </div>
+              );
+            })()}
             <div className="drawer-meta">
               <div className="meta-item">
                 <span className="meta-label"><Icon name="timer" size={13} /> Total</span>

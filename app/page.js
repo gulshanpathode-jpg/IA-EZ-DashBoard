@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
+  AreaChart,
+  Area,
   BarChart,
   Bar,
   LineChart,
@@ -10,45 +12,51 @@ import {
   PieChart,
   Pie,
   Cell,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Kpi, ChartTooltip, Legend, Select, fmtNum } from './components/ui';
+import { Kpi, ChartTooltip, Legend, Segmented, Select, fmtNum, useCountUp } from './components/ui';
 import { Icon } from './components/icons';
 import Sidebar from './components/Sidebar';
 import DateRangePicker, { labelFor } from './components/DateRangePicker';
 import RunsTable from './components/RunsTable';
 import RunDetail from './components/RunDetail';
 
-// Theme-aware chart palettes. IA = violet, EZ = indigo (extension icon colors).
+// Chart palette — CVD/contrast-validated against each mode's card surface
+// (see CLAUDE.md). IA is always violet, EZ always cyan, untagged periwinkle.
 const PALETTE = {
-  light: {
-    blue: '#2563eb', indigo: '#6366f1', violet: '#7c3aed', aqua: '#0d9488',
-    amber: '#d97706', good: '#16a34a', critical: '#dc2626', gray: '#9ca3af',
-    grid: '#ececef', axis: '#a1a1aa', pieStroke: '#ffffff',
-  },
   dark: {
-    blue: '#3b82f6', indigo: '#818cf8', violet: '#a78bfa', aqua: '#22c39a',
-    amber: '#eab308', good: '#22c55e', critical: '#ef4444', gray: '#6b7280',
-    grid: '#26262b', axis: '#52525b', pieStroke: '#131316',
+    ia: '#8b5cf6', ez: '#0aa2c0', unk: '#7287c9',
+    blue: '#3b82f6', amber: '#c47e00', emerald: '#0d9f6e', rose: '#e5484d',
+    accent: '#6366f1',
+    grid: 'rgba(255,255,255,0.055)', axis: '#566072',
+    surface: '#12151c', cursor: 'rgba(255,255,255,0.04)',
+  },
+  light: {
+    ia: '#7c3aed', ez: '#0891b2', unk: '#4a68b0',
+    blue: '#2563eb', amber: '#b45309', emerald: '#059669', rose: '#e11d48',
+    accent: '#5457e0',
+    grid: '#e9eaf0', axis: '#9aa1b0',
+    surface: '#ffffff', cursor: 'rgba(21,23,29,0.04)',
   },
 };
 
 const DECISION_LABEL = { matched: 'Matched', accept: 'Accepted', reject: 'Rejected' };
 
 function useTheme() {
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState('dark');
   useEffect(() => {
-    const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const t = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
     setTheme(t);
   }, []);
   const toggle = useCallback(() => {
     setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
+      const next = prev === 'light' ? 'dark' : 'light';
       const root = document.documentElement;
-      if (next === 'dark') root.setAttribute('data-theme', 'dark');
+      if (next === 'light') root.setAttribute('data-theme', 'light');
       else root.removeAttribute('data-theme');
       try { localStorage.setItem('theme', next); } catch (e) {}
       return next;
@@ -61,11 +69,81 @@ function CardHead({ icon, title, sub }) {
   return (
     <>
       <div className="card-head">
-        <span className="ci"><Icon name={icon} size={16} /></span>
+        <span className="ci"><Icon name={icon} size={15} /></span>
         <h3>{title}</h3>
       </div>
       <p className="card-sub">{sub}</p>
     </>
+  );
+}
+
+function SectionHead({ eyebrow, title, sub }) {
+  return (
+    <div className="section-head">
+      <span className="eyebrow">{eyebrow}</span>
+      <h2>{title}</h2>
+      <p>{sub}</p>
+    </div>
+  );
+}
+
+function Hero({ totals, accuracy, perDay, range, C }) {
+  const runs = useCountUp(totals.totalRuns);
+  const lastRun = totals.lastRun
+    ? new Date(totals.lastRun).toLocaleString('en-GB', {
+        timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit',
+      })
+    : null;
+  return (
+    <div className="hero">
+      <div className="hero-left">
+        <div className="hero-label">
+          <span className="dot" />
+          Runs processed · {labelFor(range)}
+        </div>
+        <div className="hero-value">
+          {fmtNum(runs)}
+          <span className="unit">runs</span>
+        </div>
+        <div className="hero-sub">
+          <span className="chip neutral">{fmtNum(totals.uniqueJobs)} jobs</span>
+          {accuracy.aiAccuracy !== null && (
+            <span className="chip">{accuracy.aiAccuracy.toFixed(1)}% answers kept</span>
+          )}
+          {lastRun && <span className="mono" style={{ fontSize: 11, color: 'var(--text-3)' }}>last run {lastRun} IST</span>}
+        </div>
+      </div>
+      <div className="hero-chart">
+        <div className="hero-chart-cap">Daily volume</div>
+        <ResponsiveContainer width="100%" height={128}>
+          <AreaChart data={perDay} margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
+            <defs>
+              <linearGradient id="heroFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={C.accent} stopOpacity={0.30} />
+                <stop offset="100%" stopColor={C.accent} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <XAxis
+              dataKey="day"
+              stroke={C.axis}
+              tick={{ fill: C.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={false}
+              interval="preserveStartEnd"
+            />
+            <YAxis hide domain={[0, 'dataMax']} />
+            <Tooltip content={<ChartTooltip suffix=" runs" />} />
+            <Area
+              type="monotone" dataKey="runs" name="Runs"
+              stroke={C.accent} strokeWidth={2}
+              fill="url(#heroFill)"
+              dot={false}
+              activeDot={{ r: 4.5, strokeWidth: 2, stroke: C.surface }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 }
 
@@ -81,14 +159,15 @@ export default function Dashboard() {
   const { theme, toggle } = useTheme();
 
   const C = PALETTE[theme];
-  const PLATFORM_COLORS = { IA: C.violet, EZ: C.indigo, Unknown: C.gray };
-  const DECISION_COLORS = { matched: C.good, accept: C.blue, reject: C.critical };
+  const DECISION_COLORS = { matched: C.emerald, accept: C.blue, reject: C.rose };
   const axisProps = {
     stroke: C.axis,
-    tick: { fill: C.axis, fontSize: 11.5 },
+    tick: { fill: C.axis, fontSize: 11 },
     tickLine: false,
     axisLine: { stroke: C.grid },
   };
+  // 2px "surface gap" between touching marks (stacked segments / donut slices).
+  const gap = { stroke: C.surface, strokeWidth: 1.5 };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,7 +199,7 @@ export default function Dashboard() {
     [range, platform, workCode]
   );
 
-  // "Where the time goes" per day: the two measured stages plus the remainder.
+  // Per-day stage composition: the two measured stages plus the remainder.
   const stageData = useMemo(() => {
     if (!data) return [];
     return data.perDay.map((d) => {
@@ -166,16 +245,17 @@ export default function Dashboard() {
   const avgPhotos = totals.totalRuns > 0 ? Math.round((totals.totalPhotos / totals.totalRuns) * 10) / 10 : 0;
   const avgQuestions = totals.totalRuns > 0 ? Math.round((totals.totalQuestions / totals.totalRuns) * 10) / 10 : 0;
 
+  const PLATFORM_COLORS = { IA: C.ia, EZ: C.ez, Unknown: C.unk };
   const platformPie = platformDist.map((p) => ({
     name: p.platform,
     value: p.count,
-    color: PLATFORM_COLORS[p.platform] || C.gray,
+    color: PLATFORM_COLORS[p.platform] || C.unk,
   }));
   const decisionPie = decisions.map((d) => ({
     name: DECISION_LABEL[d.decision] || d.decision,
     key: d.decision,
     value: d.count,
-    color: DECISION_COLORS[d.decision] || C.violet,
+    color: DECISION_COLORS[d.decision] || C.unk,
   }));
   const workCodeData = workCodes.map((w) => ({
     work_code: w.work_code.length > 30 ? w.work_code.slice(0, 28) + '…' : w.work_code,
@@ -183,12 +263,14 @@ export default function Dashboard() {
     count: w.count,
   }));
 
-  const platformOptions = [
-    { value: 'all', label: 'All platforms' },
-    { value: 'IA', label: 'IA · Inspector ADE' },
-    { value: 'EZ', label: 'EZ · EZ Inspections' },
-    { value: 'unknown', label: 'Unknown' },
-  ];
+  const sparks = {
+    total: perDay.map((d) => d.avg_total),
+    image: perDay.map((d) => d.avg_image),
+    qwen: perDay.map((d) => d.avg_qwen),
+    photos: perDay.map((d) => d.photos),
+    questions: perDay.map((d) => d.questions),
+  };
+
   const workCodeOptions = [
     { value: 'all', label: 'All work codes' },
     ...data.allWorkCodes.map((w) => ({ value: w, label: w })),
@@ -212,12 +294,21 @@ export default function Dashboard() {
               <h1>Inspection AI Analytics</h1>
               <div className="crumb">
                 {fmtNum(totals.totalRuns)} runs · {labelFor(range)}
-                {platform !== 'all' && ` · ${platform === 'unknown' ? 'Unknown platform' : platform}`}
               </div>
             </div>
           </div>
           <div className="topbar-right">
-            <Select ariaLabel="Platform filter" value={platform} onChange={setPlatform} options={platformOptions} />
+            <Segmented
+              ariaLabel="Platform filter"
+              value={platform}
+              onChange={setPlatform}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'IA', label: 'IA', dot: 'ia' },
+                { value: 'EZ', label: 'EZ', dot: 'ez' },
+                { value: 'unknown', label: 'Untagged', dot: 'unk' },
+              ]}
+            />
             <Select ariaLabel="Work code filter" value={workCode} onChange={setWorkCode} options={workCodeOptions} />
             <DateRangePicker value={range} onChange={setRange} bounds={data.dateBounds} />
             <button
@@ -226,10 +317,10 @@ export default function Dashboard() {
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
             >
-              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
             </button>
             <button className="btn primary" onClick={load} disabled={loading}>
-              <Icon name="refresh" size={15} />
+              <Icon name="refresh" size={14} />
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
           </div>
@@ -238,69 +329,70 @@ export default function Dashboard() {
         <div className="content">
           {/* OVERVIEW */}
           <section id="overview" className="section">
-            <div className="section-head">
-              <h2>Overview</h2>
-              <p>Headline metrics for the selected filters</p>
-            </div>
+            <SectionHead eyebrow="Telemetry" title="Overview" sub="Headline metrics for the selected filters" />
+
+            <Hero totals={totals} accuracy={accuracy} perDay={perDay} range={range} C={C} />
+
             <div className="kpi-grid">
               <Kpi
-                icon="layers" iconColor={C.blue}
-                label="Total Runs" value={fmtNum(totals.totalRuns)}
-                chip={`${fmtNum(totals.uniqueJobs)} jobs`} chipTone="neutral"
-                sub="unique inspection jobs"
-              />
-              <Kpi
-                icon="split" iconColor={C.violet}
-                label="Platform Split" value={`${fmtNum(iaCount)} · ${fmtNum(ezCount)}`}
-                chip={unkCount > 0 ? `${fmtNum(unkCount)} unknown` : 'all tagged'}
+                icon="split" iconColor={C.ia}
+                label="Platform split" value={`${fmtNum(iaCount)} · ${fmtNum(ezCount)}`}
+                chip={unkCount > 0 ? `${fmtNum(unkCount)} untagged` : 'all tagged'}
                 chipTone={unkCount > 0 ? 'warn' : 'good'}
                 sub="IA · EZ runs"
               />
               <Kpi
-                icon="clock" iconColor={C.aqua}
-                label="Avg Total Time" value={timing.avg ?? '—'} unit="s"
+                icon="clock" iconColor={C.emerald}
+                label="Avg total time" value={timing.avg ?? '—'} unit="s"
+                spark={sparks.total} sparkColor={C.emerald}
                 chip={timing.p90 != null ? `p90 ${timing.p90}s` : undefined} chipTone="neutral"
                 sub={`median ${timing.median ?? '—'}s · max ${timing.max ?? '—'}s`}
               />
               <Kpi
-                icon="image" iconColor={C.indigo}
-                label="Image Referencing" value={timing.avgImage ?? '—'} unit="s"
+                icon="image" iconColor={C.blue}
+                label="Image referencing" value={timing.avgImage ?? '—'} unit="s"
+                spark={sparks.image} sparkColor={C.blue}
                 sub={timing.avg ? `${Math.round(((timing.avgImage || 0) / timing.avg) * 100)}% of total time` : 'avg per run'}
               />
               <Kpi
                 icon="zap" iconColor={C.amber}
-                label="Qwen Answering" value={timing.avgQwen ?? '—'} unit="s"
+                label="Qwen answering" value={timing.avgQwen ?? '—'} unit="s"
+                spark={sparks.qwen} sparkColor={C.amber}
                 sub={timing.avg ? `${Math.round(((timing.avgQwen || 0) / timing.avg) * 100)}% of total time` : 'avg per run'}
               />
               <Kpi
-                icon="camera" iconColor={C.blue}
-                label="Photos Described" value={fmtNum(totals.totalPhotos)}
+                icon="camera" iconColor={C.ia}
+                label="Photos described" value={fmtNum(totals.totalPhotos)}
+                spark={sparks.photos} sparkColor={C.ia}
                 chip={`${avgPhotos}/run`} chipTone="neutral"
                 sub={photoStats.failed > 0
                   ? `${photoStats.avgTime ?? '—'}s each · ${fmtNum(photoStats.failed)} failed`
                   : `${photoStats.avgTime ?? '—'}s each · none failed`}
               />
               <Kpi
-                icon="message" iconColor={C.aqua}
-                label="Questions Answered" value={fmtNum(totals.totalQuestions)}
+                icon="message" iconColor={C.ez}
+                label="Questions answered" value={fmtNum(totals.totalQuestions)}
+                spark={sparks.questions} sparkColor={C.ez}
                 chip={`${avgQuestions}/run`} chipTone="neutral"
                 sub="across all form types"
               />
               <Kpi
-                icon="clipboard" iconColor={C.violet}
-                label="Runs Reviewed" value={fmtNum(totals.reviewedRuns)}
+                icon="clipboard" iconColor={C.accent}
+                label="Runs reviewed" value={fmtNum(totals.reviewedRuns)}
+                meter={reviewPct}
                 chip={`${reviewPct}%`} chipTone="neutral"
                 sub="have inspector feedback"
               />
               <Kpi
-                icon="check" iconColor={C.good}
-                label="AI Accuracy"
+                icon="check" iconColor={C.emerald}
+                label="AI accuracy"
                 value={accuracy.aiAccuracy !== null ? accuracy.aiAccuracy.toFixed(1) : '—'} unit="%"
+                meter={accuracy.aiAccuracy}
                 chip={accuracy.totalQuestions > 0
-                  ? `${fmtNum(accuracy.matched + accuracy.accepted)}/${fmtNum(accuracy.totalQuestions)}`
+                  ? `${fmtNum(accuracy.matched + accuracy.accepted)}/${fmtNum(accuracy.totalQuestions)} kept`
                   : undefined}
                 chipTone="good"
-                sub="answers kept by inspectors"
+                sub="reviewed answers kept"
               />
             </div>
           </section>
@@ -317,69 +409,75 @@ export default function Dashboard() {
 
           {/* PLATFORMS & FORMS */}
           <section id="platforms" className="section">
-            <div className="section-head">
-              <h2>Platforms &amp; Forms</h2>
-              <p>Where the volume comes from — platform mix and inspection form types</p>
-            </div>
+            <SectionHead eyebrow="Distribution" title="Platforms & Forms"
+              sub="Where the volume comes from — platform mix and inspection form types" />
             <div className="grid-2">
               <div className="card">
                 <CardHead icon="bars" title="Runs per day" sub="Daily volume, stacked by platform (IST)" />
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={252}>
                   <BarChart data={perDay} margin={{ top: 6, right: 6, left: -18, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} vertical={false} />
                     <XAxis dataKey="day" {...axisProps} />
                     <YAxis {...axisProps} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip suffix=" runs" />} />
-                    <Bar dataKey="ia" name="IA" stackId="p" fill={PLATFORM_COLORS.IA} maxBarSize={46} />
-                    <Bar dataKey="ez" name="EZ" stackId="p" fill={PLATFORM_COLORS.EZ} maxBarSize={46} />
-                    <Bar dataKey="unknown" name="Unknown" stackId="p" fill={PLATFORM_COLORS.Unknown} radius={[5, 5, 0, 0]} maxBarSize={46} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
+                    <Bar dataKey="ia" name="IA" stackId="p" fill={C.ia} {...gap} maxBarSize={22} />
+                    <Bar dataKey="ez" name="EZ" stackId="p" fill={C.ez} {...gap} maxBarSize={22} />
+                    <Bar dataKey="unknown" name="Untagged" stackId="p" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={22} />
                   </BarChart>
                 </ResponsiveContainer>
                 <Legend items={[
-                  { label: 'IA', color: PLATFORM_COLORS.IA },
-                  { label: 'EZ', color: PLATFORM_COLORS.EZ },
-                  { label: 'Unknown (tagging bug)', color: PLATFORM_COLORS.Unknown },
+                  { label: 'IA', color: C.ia },
+                  { label: 'EZ', color: C.ez },
+                  { label: 'Untagged (tagging bug)', color: C.unk },
                 ]} />
               </div>
 
               <div className="card">
                 <CardHead icon="pie" title="Platform split" sub="IA vs EZ vs untagged runs" />
-                <ResponsiveContainer width="100%" height={240}>
-                  <PieChart>
-                    <Pie data={platformPie} dataKey="value" nameKey="name"
-                      innerRadius={62} outerRadius={92} paddingAngle={2}
-                      stroke={C.pieStroke} strokeWidth={3}>
-                      {platformPie.map((d) => <Cell key={d.name} fill={d.color} />)}
-                    </Pie>
-                    <Tooltip content={<ChartTooltip suffix=" runs" />} />
-                  </PieChart>
-                </ResponsiveContainer>
+                <div className="donut-wrap">
+                  <ResponsiveContainer width="100%" height={232}>
+                    <PieChart>
+                      <Pie data={platformPie} dataKey="value" nameKey="name"
+                        innerRadius={66} outerRadius={92} paddingAngle={1.5}
+                        stroke={C.surface} strokeWidth={2}>
+                        {platformPie.map((d) => <Cell key={d.name} fill={d.color} />)}
+                      </Pie>
+                      <Tooltip content={<ChartTooltip suffix=" runs" />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="donut-center">
+                    <span className="n">{fmtNum(totals.totalRuns)}</span>
+                    <span className="cap">runs</span>
+                  </div>
+                </div>
                 <Legend items={platformPie.map((d) => ({ label: `${d.name} (${fmtNum(d.value)})`, color: d.color }))} />
               </div>
 
               <div className="card">
                 <CardHead icon="briefcase" title="Top work codes" sub="Most common inspection form types" />
-                <ResponsiveContainer width="100%" height={Math.max(240, workCodeData.length * 26)}>
-                  <BarChart data={workCodeData} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
+                <ResponsiveContainer width="100%" height={Math.max(240, workCodeData.length * 25)}>
+                  <BarChart data={workCodeData} layout="vertical" margin={{ top: 4, right: 34, left: 8, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} horizontal={false} />
                     <XAxis type="number" {...axisProps} allowDecimals={false} />
                     <YAxis type="category" dataKey="work_code" {...axisProps} width={168}
                       tick={{ fill: C.axis, fontSize: 10.5 }} />
-                    <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip suffix=" runs" />} />
-                    <Bar dataKey="count" name="Runs" fill={C.blue} radius={[0, 4, 4, 0]} maxBarSize={16} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
+                    <Bar dataKey="count" name="Runs" fill={C.ia} radius={[0, 4, 4, 0]} maxBarSize={13}>
+                      <LabelList dataKey="count" position="right" fill={C.axis} fontSize={10.5} />
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
               <div className="card">
                 <CardHead icon="clock" title="Activity by hour" sub="When runs arrive across the day (IST)" />
-                <ResponsiveContainer width="100%" height={Math.max(240, workCodeData.length * 26)}>
+                <ResponsiveContainer width="100%" height={Math.max(240, workCodeData.length * 25)}>
                   <BarChart data={byHour} margin={{ top: 6, right: 6, left: -18, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} vertical={false} />
-                    <XAxis dataKey="hour" {...axisProps} interval={2} />
+                    <XAxis dataKey="hour" {...axisProps} interval={2} tick={{ fill: C.axis, fontSize: 10 }} />
                     <YAxis {...axisProps} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip suffix=" runs" />} />
-                    <Bar dataKey="runs" name="Runs" fill={C.aqua} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
+                    <Bar dataKey="runs" name="Runs" fill={C.ez} radius={[3.5, 3.5, 0, 0]} maxBarSize={14} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -388,75 +486,71 @@ export default function Dashboard() {
 
           {/* PERFORMANCE */}
           <section id="performance" className="section">
-            <div className="section-head">
-              <h2>Performance</h2>
-              <p>Latency per processing stage — image referencing vs Qwen question answering</p>
-            </div>
+            <SectionHead eyebrow="Latency" title="Performance"
+              sub="Latency per processing stage — image referencing vs Qwen question answering" />
             <div className="grid-2">
               <div className="card">
                 <CardHead icon="activity" title="Stage latency trend" sub="Daily averages per stage (seconds)" />
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={252}>
                   <LineChart data={perDay} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} vertical={false} />
                     <XAxis dataKey="day" {...axisProps} />
                     <YAxis {...axisProps} />
                     <Tooltip content={<ChartTooltip suffix=" s" />} />
-                    <Line type="monotone" dataKey="avg_total" name="Total" stroke={C.aqua}
-                      strokeWidth={2.5} dot={{ r: 3, fill: C.aqua, strokeWidth: 0 }} activeDot={{ r: 5 }} />
-                    <Line type="monotone" dataKey="avg_image" name="Image ref." stroke={C.indigo}
-                      strokeWidth={2} dot={{ r: 3, fill: C.indigo, strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="avg_total" name="Total" stroke={C.emerald}
+                      strokeWidth={2} dot={{ r: 3.5, fill: C.emerald, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="avg_image" name="Image ref." stroke={C.blue}
+                      strokeWidth={2} dot={{ r: 3.5, fill: C.blue, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
                     <Line type="monotone" dataKey="avg_qwen" name="Qwen" stroke={C.amber}
-                      strokeWidth={2} dot={{ r: 3, fill: C.amber, strokeWidth: 0 }} activeDot={{ r: 5 }} />
+                      strokeWidth={2} dot={{ r: 3.5, fill: C.amber, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
                   </LineChart>
                 </ResponsiveContainer>
                 <Legend items={[
-                  { label: 'Total', color: C.aqua },
-                  { label: 'Image referencing', color: C.indigo },
+                  { label: 'Total', color: C.emerald },
+                  { label: 'Image referencing', color: C.blue },
                   { label: 'Qwen answering', color: C.amber },
                 ]} />
               </div>
 
               <div className="card">
                 <CardHead icon="bars" title="Total time distribution" sub="How long runs take end-to-end" />
-                <ResponsiveContainer width="100%" height={260}>
+                <ResponsiveContainer width="100%" height={252}>
                   <BarChart data={timeHistogram} margin={{ top: 6, right: 6, left: -18, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} vertical={false} />
-                    <XAxis dataKey="label" {...axisProps} />
+                    <XAxis dataKey="label" {...axisProps} tick={{ fill: C.axis, fontSize: 10.5 }} />
                     <YAxis {...axisProps} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip suffix=" runs" />} />
-                    <Bar dataKey="count" name="Runs" fill={C.blue} radius={[5, 5, 0, 0]} maxBarSize={46} />
+                    <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
+                    <Bar dataKey="count" name="Runs" fill={C.blue} radius={[4, 4, 0, 0]} maxBarSize={24} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="card" style={{ marginTop: 16 }}>
+            <div className="card" style={{ marginTop: 15 }}>
               <CardHead icon="timer" title="Where the time goes" sub="Average seconds per day spent in each stage" />
-              <ResponsiveContainer width="100%" height={260}>
+              <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={stageData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
                   <CartesianGrid stroke={C.grid} vertical={false} />
                   <XAxis dataKey="day" {...axisProps} />
                   <YAxis {...axisProps} />
-                  <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip suffix=" s" />} />
-                  <Bar dataKey="image" name="Image referencing" stackId="t" fill={C.indigo} maxBarSize={54} />
-                  <Bar dataKey="qwen" name="Qwen answering" stackId="t" fill={C.amber} maxBarSize={54} />
-                  <Bar dataKey="other" name="Other overhead" stackId="t" fill={C.gray} radius={[5, 5, 0, 0]} maxBarSize={54} />
+                  <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" s" />} />
+                  <Bar dataKey="image" name="Image referencing" stackId="t" fill={C.blue} {...gap} maxBarSize={24} />
+                  <Bar dataKey="qwen" name="Qwen answering" stackId="t" fill={C.amber} {...gap} maxBarSize={24} />
+                  <Bar dataKey="other" name="Other overhead" stackId="t" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
               <Legend items={[
-                { label: 'Image referencing', color: C.indigo },
+                { label: 'Image referencing', color: C.blue },
                 { label: 'Qwen answering', color: C.amber },
-                { label: 'Other overhead', color: C.gray },
+                { label: 'Other overhead', color: C.unk },
               ]} />
             </div>
           </section>
 
           {/* QUALITY */}
           <section id="quality" className="section">
-            <div className="section-head">
-              <h2>Review Quality</h2>
-              <p>How inspector feedback rates the AI’s answers</p>
-            </div>
+            <SectionHead eyebrow="Review loop" title="Review Quality"
+              sub="How inspector feedback rates the AI’s answers" />
             {accuracy.totalQuestions === 0 ? (
               <div className="card empty-card">
                 <Icon name="clipboard" size={26} />
@@ -467,37 +561,43 @@ export default function Dashboard() {
               <div className="grid-2">
                 <div className="card">
                   <CardHead icon="pie" title="Review decisions" sub={`${fmtNum(accuracy.totalQuestions)} reviewed answers`} />
-                  <ResponsiveContainer width="100%" height={240}>
-                    <PieChart>
-                      <Pie data={decisionPie} dataKey="value" nameKey="name"
-                        innerRadius={62} outerRadius={92} paddingAngle={2}
-                        stroke={C.pieStroke} strokeWidth={3}>
-                        {decisionPie.map((d) => <Cell key={d.key} fill={d.color} />)}
-                      </Pie>
-                      <Tooltip content={<ChartTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <div className="donut-wrap">
+                    <ResponsiveContainer width="100%" height={232}>
+                      <PieChart>
+                        <Pie data={decisionPie} dataKey="value" nameKey="name"
+                          innerRadius={66} outerRadius={92} paddingAngle={1.5}
+                          stroke={C.surface} strokeWidth={2}>
+                          {decisionPie.map((d) => <Cell key={d.key} fill={d.color} />)}
+                        </Pie>
+                        <Tooltip content={<ChartTooltip />} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="donut-center">
+                      <span className="n">{accuracy.aiAccuracy !== null ? `${accuracy.aiAccuracy.toFixed(1)}%` : '—'}</span>
+                      <span className="cap">kept</span>
+                    </div>
+                  </div>
                   <Legend items={decisionPie.map((d) => ({ label: `${d.name} (${fmtNum(d.value)})`, color: d.color }))} />
                 </div>
 
                 <div className="card">
                   <CardHead icon="bars" title="Decisions by section" sub="Matched / accepted / rejected per form section" />
-                  <ResponsiveContainer width="100%" height={Math.max(240, sections.length * 26)}>
+                  <ResponsiveContainer width="100%" height={Math.max(232, sections.length * 25)}>
                     <BarChart data={sections} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
                       <CartesianGrid stroke={C.grid} horizontal={false} />
                       <XAxis type="number" {...axisProps} allowDecimals={false} />
                       <YAxis type="category" dataKey="section" {...axisProps} width={140}
                         tick={{ fill: C.axis, fontSize: 10.5 }} />
-                      <Tooltip cursor={{ fill: 'rgba(127,127,127,0.06)' }} content={<ChartTooltip />} />
-                      <Bar dataKey="matched" name="Matched" stackId="s" fill={C.good} maxBarSize={16} />
-                      <Bar dataKey="accepted" name="Accepted" stackId="s" fill={C.blue} maxBarSize={16} />
-                      <Bar dataKey="rejected" name="Rejected" stackId="s" fill={C.critical} radius={[0, 4, 4, 0]} maxBarSize={16} />
+                      <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip />} />
+                      <Bar dataKey="matched" name="Matched" stackId="s" fill={C.emerald} {...gap} maxBarSize={13} />
+                      <Bar dataKey="accepted" name="Accepted" stackId="s" fill={C.blue} {...gap} maxBarSize={13} />
+                      <Bar dataKey="rejected" name="Rejected" stackId="s" fill={C.rose} {...gap} radius={[0, 4, 4, 0]} maxBarSize={13} />
                     </BarChart>
                   </ResponsiveContainer>
                   <Legend items={[
-                    { label: 'Matched', color: C.good },
+                    { label: 'Matched', color: C.emerald },
                     { label: 'Accepted', color: C.blue },
-                    { label: 'Rejected', color: C.critical },
+                    { label: 'Rejected', color: C.rose },
                   ]} />
                 </div>
               </div>
@@ -508,10 +608,8 @@ export default function Dashboard() {
 
           {/* RUNS EXPLORER (always visible so filters can be relaxed from here too) */}
           <section id="runs" className="section">
-            <div className="section-head">
-              <h2>Runs Explorer</h2>
-              <p>Search, sort and open any processing run — click a row for photos, answers and feedback</p>
-            </div>
+            <SectionHead eyebrow="Explorer" title="Runs Explorer"
+              sub="Search, sort and open any processing run — click a row for photos, answers and feedback" />
             <div className="card">
               <RunsTable filters={runsFilters} onOpenRun={setDetailId} />
             </div>

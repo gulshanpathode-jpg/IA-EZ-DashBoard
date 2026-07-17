@@ -168,7 +168,7 @@ export default function RunsTable({ filters, onOpenRun }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.result_id} className="row-click" onClick={() => onOpenRun(r.result_id)}>
-                <td>{r.created_at}</td>
+                <td className="dt">{r.created_at}</td>
                 <td className="mono">{r.job_id || '—'}</td>
                 <td><PlatformBadge platform={r.platform} /></td>
                 <td className="wc-cell" title={r.work_code || ''}>{r.work_code || '—'}</td>
