@@ -336,10 +336,10 @@ export default function Dashboard() {
             <div className="kpi-grid">
               <Kpi
                 icon="split" iconColor={C.ia}
-                label="Platform split" value={`${fmtNum(iaCount)} · ${fmtNum(ezCount)}`}
+                label="Platform split" value={`${fmtNum(iaCount)} | ${fmtNum(ezCount)}`}
                 chip={unkCount > 0 ? `${fmtNum(unkCount)} untagged` : 'all tagged'}
                 chipTone={unkCount > 0 ? 'warn' : 'good'}
-                sub="IA · EZ runs"
+                sub="IA | EZ runs"
               />
               <Kpi
                 icon="clock" iconColor={C.emerald}

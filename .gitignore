@@ -12,6 +12,7 @@
 
 # local context / db dumps with real data
 CLAUDE.md
+CONTEXT.md
 schema-report.txt
 
 # misc
