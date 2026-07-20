@@ -16,10 +16,10 @@ Operational rules for running this project in development and production.
 
 ```bash
 npm install        # only if node_modules is missing
-npm run dev        # http://localhost:3100
+npm run dev        # http://localhost:3001
 ```
 
-- The app runs on **port 3100** so it can run alongside the IA dashboard (port 3000).
+- The app runs on **port 3001** so it can run alongside the IA dashboard (port 3000).
 - **Never run `npm run build` while the dev server is running.** They share the
   `.next` folder and dev will start returning 500s. If that happens: stop dev,
   delete `.next`, restart dev.
@@ -28,7 +28,7 @@ npm run dev        # http://localhost:3100
 
 ```bash
 npm run build      # with dev stopped (see rule above)
-npm run start      # serves the production build on port 3100
+npm run start      # serves the production build on port 3001
 ```
 
 ## Rules & invariants

@@ -18,7 +18,7 @@ photo-description throughput, and answer quality from inspector feedback.
 ```bash
 npm install
 # put the Neon connection string in .env (see .env.example)
-npm run dev     # http://localhost:3100
+npm run dev     # http://localhost:3001
 ```
 
 ## Features

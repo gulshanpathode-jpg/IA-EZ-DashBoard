@@ -5,7 +5,7 @@
       "name": "ia-ez-dashboard",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "port": 3100
+      "port": 3001
     }
   ]
 }
