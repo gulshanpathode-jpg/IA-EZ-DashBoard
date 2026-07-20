@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
 import { AnswerValue, DecisionBadge, PlatformBadge, fmtNum } from './ui';
+import { apiUrl } from '@/lib/apiBase';
 
 // Right-side drawer showing everything about one processing run:
 // meta + timings, per-photo AI descriptions, AI answers with reference
@@ -22,7 +23,7 @@ export default function RunDetail({ resultId, onClose }) {
     setExpanded(new Set());
     setAllOpen(false);
     let cancelled = false;
-    fetch(`/api/runs/${resultId}`, { cache: 'no-store' })
+    fetch(apiUrl(`/api/runs/${resultId}`), { cache: 'no-store' })
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Request failed');

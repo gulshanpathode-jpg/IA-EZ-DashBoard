@@ -24,6 +24,7 @@ import Sidebar from './components/Sidebar';
 import DateRangePicker, { labelFor } from './components/DateRangePicker';
 import RunsTable from './components/RunsTable';
 import RunDetail from './components/RunDetail';
+import { apiUrl } from '@/lib/apiBase';
 
 // Chart palette — CVD/contrast-validated against each mode's card surface
 // (see CLAUDE.md). IA is always violet, EZ always cyan, untagged periwinkle.
@@ -181,7 +182,7 @@ export default function Dashboard() {
       if (platform !== 'all') p.set('platform', platform);
       if (workCode !== 'all') p.set('work_code', workCode);
       const qs = p.toString();
-      const res = await fetch('/api/metrics' + (qs ? `?${qs}` : ''), { cache: 'no-store' });
+      const res = await fetch(apiUrl('/api/metrics') + (qs ? `?${qs}` : ''), { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Request failed');
       setData(json);

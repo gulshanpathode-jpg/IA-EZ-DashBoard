@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { PlatformBadge, Select, fmtNum } from './ui';
+import { apiUrl } from '@/lib/apiBase';
 
 const PAGE_SIZE = 25;
 
@@ -66,7 +67,7 @@ export default function RunsTable({ filters, onOpenRun }) {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch(`/api/runs?${buildQs({ page, pageSize: PAGE_SIZE })}`, { cache: 'no-store' })
+    fetch(apiUrl(`/api/runs?${buildQs({ page, pageSize: PAGE_SIZE })}`), { cache: 'no-store' })
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Request failed');
@@ -95,7 +96,7 @@ export default function RunsTable({ filters, onOpenRun }) {
   };
 
   const exportCsv = () => {
-    window.open(`/api/runs?${buildQs({ format: 'csv' })}`, '_blank');
+    window.open(apiUrl(`/api/runs?${buildQs({ format: 'csv' })}`), '_blank');
   };
 
   const rows = data?.rows || [];
