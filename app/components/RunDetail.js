@@ -142,7 +142,7 @@ export default function RunDetail({ resultId, onClose }) {
                   </div>
                   <div className="stagebar-legend">
                     <span className="item"><span className="swatch seg-img" /> Image ref. <b>{image}s</b></span>
-                    <span className="item"><span className="swatch seg-qwen" /> Qwen <b>{qwen}s</b></span>
+                    <span className="item"><span className="swatch seg-qwen" /> Answering <b>{qwen}s</b></span>
                     <span className="item"><span className="swatch seg-other" /> Other <b>{other}s</b></span>
                   </div>
                 </div>
@@ -158,7 +158,7 @@ export default function RunDetail({ resultId, onClose }) {
                 <span className="meta-value">{m.imageS ?? '—'}<small>s</small></span>
               </div>
               <div className="meta-item">
-                <span className="meta-label"><Icon name="zap" size={13} /> Qwen</span>
+                <span className="meta-label"><Icon name="zap" size={13} /> Answering</span>
                 <span className="meta-value">{m.qwenS ?? '—'}<small>s</small></span>
               </div>
               <div className="meta-item">

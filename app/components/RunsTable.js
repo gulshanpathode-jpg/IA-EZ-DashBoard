@@ -16,7 +16,7 @@ const COLS = [
   { key: 'questions', label: 'Questions', sortable: true, num: true },
   { key: 'total_s', label: 'Total (s)', sortable: true, num: true },
   { key: 'image_s', label: 'Image (s)', sortable: true, num: true },
-  { key: 'qwen_s', label: 'Qwen (s)', sortable: true, num: true },
+  { key: 'qwen_s', label: 'Answer (s)', sortable: true, num: true },
   { key: 'reviewed', label: 'Reviewed', sortable: false },
 ];
 

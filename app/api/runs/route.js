@@ -85,7 +85,7 @@ export async function GET(request) {
     if (isCsv) {
       const cols = [
         'result_id', 'job_id', 'platform', 'work_code', 'created_at_ist',
-        'total_s', 'image_s', 'qwen_s', 'photos', 'questions', 'feedback_items',
+        'total_s', 'image_s', 'answer_s', 'photos', 'questions', 'feedback_items',
       ];
       const lines = [cols.join(',')];
       for (const r of list.rows) {

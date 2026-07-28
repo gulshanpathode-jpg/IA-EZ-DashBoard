@@ -465,6 +465,8 @@ a { color: inherit; text-decoration: none; }
 .card-head .ci { color: var(--text-3); display: flex; }
 .card h3 { margin: 0; font-size: 13.5px; font-weight: 640; letter-spacing: -0.01em; }
 .card .card-sub { margin: 0 0 16px 25px; font-size: 12px; color: var(--text-3); }
+.card-head-action { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.card-head-action .btn.small { gap: 6px; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 11.5px; color: var(--text-2); }
 .legend .item { display: flex; align-items: center; gap: 7px; }
@@ -569,6 +571,48 @@ td.wc-cell { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
 .dbadge.accepted { background: var(--blue-bg); color: var(--blue-fg); }
 .dbadge.rejected { background: var(--chip-warn-bg); color: var(--chip-warn-fg); }
 .dbadge.unknown { background: var(--badge-no-bg); color: var(--badge-no-fg); }
+
+/* ============ MODAL (all work codes) ============ */
+.modal-root {
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.modal-scrim {
+  position: absolute; inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.18s ease;
+}
+.modal {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: min(80vh, 760px);
+  display: flex; flex-direction: column;
+  background: var(--page);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: modalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes modalIn { from { transform: translateY(10px) scale(0.985); opacity: 0; } to { transform: none; opacity: 1; } }
+.modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--card-sheen), var(--surface);
+}
+.modal-title h3 { margin: 0; font-size: 15px; font-weight: 680; letter-spacing: -0.01em; }
+.modal-sub { margin: 3px 0 0; font-size: 12px; color: var(--text-3); font-family: var(--font-mono-stack); }
+.modal-tools {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  padding: 12px 18px; border-bottom: 1px solid var(--border-soft);
+}
+.modal-tools .input-wrap { width: 100%; }
+.modal-tools-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-body { overflow-y: auto; padding: 0 18px 16px; }
+.modal-body thead th { position: sticky; top: 0; z-index: 1; }
+.modal-body td.wc-cell { max-width: 340px; white-space: normal; }
 
 /* ============ STATES ============ */
 .state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; gap: 16px; color: var(--text-3); }

@@ -66,15 +66,29 @@ function useTheme() {
   return { theme, toggle };
 }
 
-function CardHead({ icon, title, sub }) {
+function CardHead({ icon, title, sub, action }) {
   return (
     <>
       <div className="card-head">
         <span className="ci"><Icon name={icon} size={15} /></span>
         <h3>{title}</h3>
+        {action && <div className="card-head-action">{action}</div>}
       </div>
       <p className="card-sub">{sub}</p>
     </>
+  );
+}
+
+// Single-line, right-aligned Y-axis tick that truncates long work-code names
+// (the old wrapping behaviour left ragged two-line labels). Full name on hover.
+function WorkCodeTick({ x, y, payload, fill }) {
+  const full = String(payload.value);
+  const label = full.length > 24 ? full.slice(0, 23) + '…' : full;
+  return (
+    <text x={x} y={y} dy="0.32em" textAnchor="end" fontSize={10.5} fill={fill}>
+      {label}
+      <title>{full}</title>
+    </text>
   );
 }
 
@@ -148,6 +162,131 @@ function Hero({ totals, accuracy, perDay, range, C }) {
   );
 }
 
+// Full-list modal: every work code (form type) with its run count and share.
+// Searchable + sortable by name or count.
+function WorkCodeModal({ rows, onClose }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState('count'); // 'count' | 'name'
+  const [dir, setDir] = useState('desc');
+  const [pf, setPf] = useState('all'); // 'all' | 'IA' | 'EZ'
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  const toggleSort = (key) => {
+    if (sort === key) setDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+    else { setSort(key); setDir(key === 'name' ? 'asc' : 'desc'); }
+  };
+
+  // Count shown per row depends on the selected platform.
+  const metric = (r) => (pf === 'IA' ? r.ia : pf === 'EZ' ? r.ez : r.count);
+  // Denominator for the share column = all runs on the selected platform.
+  const platformTotal = useMemo(
+    () => rows.reduce((s, r) => s + (pf === 'IA' ? r.ia : pf === 'EZ' ? r.ez : r.count), 0),
+    [rows, pf]
+  );
+  // Work codes that actually have runs on the selected platform.
+  const activeTypes = useMemo(
+    () => rows.filter((r) => (pf === 'IA' ? r.ia : pf === 'EZ' ? r.ez : r.count) > 0).length,
+    [rows, pf]
+  );
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const val = (r) => (pf === 'IA' ? r.ia : pf === 'EZ' ? r.ez : r.count);
+    let out = rows.filter((r) => val(r) > 0);
+    if (needle) out = out.filter((r) => r.work_code.toLowerCase().includes(needle));
+    out = out.slice().sort((a, b) => {
+      const cmp = sort === 'name' ? a.work_code.localeCompare(b.work_code) : val(a) - val(b);
+      return dir === 'desc' ? -cmp : cmp;
+    });
+    return out;
+  }, [rows, q, sort, dir, pf]);
+
+  const sortIcon = (key) =>
+    sort === key ? <Icon name={dir === 'desc' ? 'arrow-down' : 'arrow-up'} size={12} /> : null;
+
+  return (
+    <div className="modal-root" role="dialog" aria-modal="true" aria-label="All work codes">
+      <div className="modal-scrim" onClick={onClose} />
+      <div className="modal">
+        <div className="modal-head">
+          <div className="modal-title">
+            <h3>All work codes</h3>
+            <p className="modal-sub">{fmtNum(activeTypes)} form types · {fmtNum(platformTotal)} runs</p>
+          </div>
+          <button className="btn icon-only" onClick={onClose} aria-label="Close">
+            <Icon name="x" size={17} />
+          </button>
+        </div>
+        <div className="modal-tools">
+          <div className="input-wrap">
+            <Icon name="search" size={15} />
+            <input
+              className="search"
+              placeholder="Filter work codes…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+          <div className="modal-tools-row">
+            <Segmented
+              ariaLabel="Platform filter"
+              value={pf}
+              onChange={setPf}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'IA', label: 'IA', dot: 'ia' },
+                { value: 'EZ', label: 'EZ', dot: 'ez' },
+              ]}
+            />
+            <span className="row-count">{fmtNum(filtered.length)} of {fmtNum(activeTypes)}</span>
+          </div>
+        </div>
+        <div className="modal-body">
+          <table>
+            <thead>
+              <tr>
+                <th className="sortable" onClick={() => toggleSort('name')}>
+                  <span className="th-inner">Work code {sortIcon('name')}</span>
+                </th>
+                <th className="num sortable" onClick={() => toggleSort('count')}>
+                  <span className="th-inner">Forms {sortIcon('count')}</span>
+                </th>
+                <th className="num">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.work_code}>
+                  <td className="wc-cell" title={r.work_code}>{r.work_code}</td>
+                  <td className="num">{fmtNum(metric(r))}</td>
+                  <td className="num">{platformTotal > 0 ? `${((metric(r) / platformTotal) * 100).toFixed(1)}%` : '—'}</td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={3} style={{ textAlign: 'center', padding: 26, color: 'var(--text-3)' }}>
+                    {q ? `No work codes match “${q}”.` : 'No work codes for this platform.'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -157,6 +296,7 @@ export default function Dashboard() {
   const [platform, setPlatform] = useState('all');
   const [workCode, setWorkCode] = useState('all');
   const [detailId, setDetailId] = useState(null);
+  const [showAllWorkCodes, setShowAllWorkCodes] = useState(false);
   const { theme, toggle } = useTheme();
 
   const C = PALETTE[theme];
@@ -220,7 +360,7 @@ export default function Dashboard() {
     return (
       <div className="state">
         <div className="spinner" />
-        <div>Loading analytics from Neon…</div>
+        <div>Loading analytics…</div>
       </div>
     );
   }
@@ -238,11 +378,17 @@ export default function Dashboard() {
   }
 
   const { totals, timing, accuracy, perDay, byHour, platformDist, workCodes, timeHistogram, decisions, sections, photoStats } = data;
+  // Full, platform-independent work-code list for the "View all" modal.
+  const workCodesAll = data.workCodesAll || workCodes;
   const isEmpty = totals.totalRuns === 0;
   const reviewPct = totals.totalRuns > 0 ? Math.round((totals.reviewedRuns / totals.totalRuns) * 100) : 0;
   const iaCount = platformDist.find((p) => p.platform === 'IA')?.count || 0;
   const ezCount = platformDist.find((p) => p.platform === 'EZ')?.count || 0;
   const unkCount = platformDist.find((p) => p.platform === 'Unknown')?.count || 0;
+  // Untagged is an upstream data glitch that should no longer occur (the DB now
+  // only stores IA/EZ). Only surface the Untagged control/series if some slip
+  // through, or while it's the active filter so the selection can't vanish.
+  const showUntagged = unkCount > 0 || platform === 'unknown';
   const avgPhotos = totals.totalRuns > 0 ? Math.round((totals.totalPhotos / totals.totalRuns) * 10) / 10 : 0;
   const avgQuestions = totals.totalRuns > 0 ? Math.round((totals.totalQuestions / totals.totalRuns) * 10) / 10 : 0;
 
@@ -258,9 +404,10 @@ export default function Dashboard() {
     value: d.count,
     color: DECISION_COLORS[d.decision] || C.unk,
   }));
-  const workCodeData = workCodes.map((w) => ({
-    work_code: w.work_code.length > 30 ? w.work_code.slice(0, 28) + '…' : w.work_code,
-    full: w.work_code,
+  // Chart shows the top slice with full names (the axis tick truncates for
+  // display); the "View all" modal lists every work code.
+  const workCodeData = workCodes.slice(0, 14).map((w) => ({
+    work_code: w.work_code,
     count: w.count,
   }));
 
@@ -307,7 +454,7 @@ export default function Dashboard() {
                 { value: 'all', label: 'All' },
                 { value: 'IA', label: 'IA', dot: 'ia' },
                 { value: 'EZ', label: 'EZ', dot: 'ez' },
-                { value: 'unknown', label: 'Untagged', dot: 'unk' },
+                ...(showUntagged ? [{ value: 'unknown', label: 'Untagged', dot: 'unk' }] : []),
               ]}
             />
             <Select ariaLabel="Work code filter" value={workCode} onChange={setWorkCode} options={workCodeOptions} />
@@ -330,7 +477,7 @@ export default function Dashboard() {
         <div className="content">
           {/* OVERVIEW */}
           <section id="overview" className="section">
-            <SectionHead eyebrow="Telemetry" title="Overview" sub="Headline metrics for the selected filters" />
+            <SectionHead eyebrow="Summary" title="Overview" sub="Headline metrics for the selected filters" />
 
             <Hero totals={totals} accuracy={accuracy} perDay={perDay} range={range} C={C} />
 
@@ -357,7 +504,7 @@ export default function Dashboard() {
               />
               <Kpi
                 icon="zap" iconColor={C.amber}
-                label="Qwen answering" value={timing.avgQwen ?? '—'} unit="s"
+                label="Answering" value={timing.avgQwen ?? '—'} unit="s"
                 spark={sparks.qwen} sparkColor={C.amber}
                 sub={timing.avg ? `${Math.round(((timing.avgQwen || 0) / timing.avg) * 100)}% of total time` : 'avg per run'}
               />
@@ -422,19 +569,22 @@ export default function Dashboard() {
                     <YAxis {...axisProps} allowDecimals={false} />
                     <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
                     <Bar dataKey="ia" name="IA" stackId="p" fill={C.ia} {...gap} maxBarSize={22} />
-                    <Bar dataKey="ez" name="EZ" stackId="p" fill={C.ez} {...gap} maxBarSize={22} />
-                    <Bar dataKey="unknown" name="Untagged" stackId="p" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                    <Bar dataKey="ez" name="EZ" stackId="p" fill={C.ez} {...gap}
+                      radius={showUntagged ? undefined : [4, 4, 0, 0]} maxBarSize={22} />
+                    {showUntagged && (
+                      <Bar dataKey="unknown" name="Untagged" stackId="p" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={22} />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
                 <Legend items={[
                   { label: 'IA', color: C.ia },
                   { label: 'EZ', color: C.ez },
-                  { label: 'Untagged (tagging bug)', color: C.unk },
+                  ...(showUntagged ? [{ label: 'Untagged', color: C.unk }] : []),
                 ]} />
               </div>
 
               <div className="card">
-                <CardHead icon="pie" title="Platform split" sub="IA vs EZ vs untagged runs" />
+                <CardHead icon="pie" title="Platform split" sub={showUntagged ? 'IA vs EZ vs untagged runs' : 'IA vs EZ runs'} />
                 <div className="donut-wrap">
                   <ResponsiveContainer width="100%" height={232}>
                     <PieChart>
@@ -455,13 +605,20 @@ export default function Dashboard() {
               </div>
 
               <div className="card">
-                <CardHead icon="briefcase" title="Top work codes" sub="Most common inspection form types" />
+                <CardHead icon="briefcase" title="Top work codes" sub="Most common inspection form types"
+                  action={
+                    <button className="btn small" onClick={() => setShowAllWorkCodes(true)}
+                      title="See every work code and its form count across both platforms">
+                      <Icon name="list" size={14} />
+                      View all ({fmtNum(workCodesAll.length)})
+                    </button>
+                  } />
                 <ResponsiveContainer width="100%" height={Math.max(240, workCodeData.length * 25)}>
                   <BarChart data={workCodeData} layout="vertical" margin={{ top: 4, right: 34, left: 8, bottom: 0 }}>
                     <CartesianGrid stroke={C.grid} horizontal={false} />
                     <XAxis type="number" {...axisProps} allowDecimals={false} />
                     <YAxis type="category" dataKey="work_code" {...axisProps} width={168}
-                      tick={{ fill: C.axis, fontSize: 10.5 }} />
+                      interval={0} tick={<WorkCodeTick fill={C.axis} />} />
                     <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" runs" />} />
                     <Bar dataKey="count" name="Runs" fill={C.ia} radius={[0, 4, 4, 0]} maxBarSize={13}>
                       <LabelList dataKey="count" position="right" fill={C.axis} fontSize={10.5} />
@@ -487,8 +644,8 @@ export default function Dashboard() {
 
           {/* PERFORMANCE */}
           <section id="performance" className="section">
-            <SectionHead eyebrow="Latency" title="Performance"
-              sub="Latency per processing stage — image referencing vs Qwen question answering" />
+            <SectionHead eyebrow="Timing" title="Performance"
+              sub="Time per processing stage — image referencing vs answering" />
             <div className="grid-2">
               <div className="card">
                 <CardHead icon="activity" title="Stage latency trend" sub="Daily averages per stage (seconds)" />
@@ -502,14 +659,14 @@ export default function Dashboard() {
                       strokeWidth={2} dot={{ r: 3.5, fill: C.emerald, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
                     <Line type="monotone" dataKey="avg_image" name="Image ref." stroke={C.blue}
                       strokeWidth={2} dot={{ r: 3.5, fill: C.blue, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
-                    <Line type="monotone" dataKey="avg_qwen" name="Qwen" stroke={C.amber}
+                    <Line type="monotone" dataKey="avg_qwen" name="Answering" stroke={C.amber}
                       strokeWidth={2} dot={{ r: 3.5, fill: C.amber, stroke: C.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
                   </LineChart>
                 </ResponsiveContainer>
                 <Legend items={[
                   { label: 'Total', color: C.emerald },
                   { label: 'Image referencing', color: C.blue },
-                  { label: 'Qwen answering', color: C.amber },
+                  { label: 'Answering', color: C.amber },
                 ]} />
               </div>
 
@@ -536,14 +693,14 @@ export default function Dashboard() {
                   <YAxis {...axisProps} />
                   <Tooltip cursor={{ fill: C.cursor }} content={<ChartTooltip suffix=" s" />} />
                   <Bar dataKey="image" name="Image referencing" stackId="t" fill={C.blue} {...gap} maxBarSize={24} />
-                  <Bar dataKey="qwen" name="Qwen answering" stackId="t" fill={C.amber} {...gap} maxBarSize={24} />
-                  <Bar dataKey="other" name="Other overhead" stackId="t" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={24} />
+                  <Bar dataKey="qwen" name="Answering" stackId="t" fill={C.amber} {...gap} maxBarSize={24} />
+                  <Bar dataKey="other" name="Other" stackId="t" fill={C.unk} {...gap} radius={[4, 4, 0, 0]} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
               <Legend items={[
                 { label: 'Image referencing', color: C.blue },
-                { label: 'Qwen answering', color: C.amber },
-                { label: 'Other overhead', color: C.unk },
+                { label: 'Answering', color: C.amber },
+                { label: 'Other', color: C.unk },
               ]} />
             </div>
           </section>
@@ -619,6 +776,9 @@ export default function Dashboard() {
       </div>
 
       {detailId && <RunDetail resultId={detailId} onClose={() => setDetailId(null)} />}
+      {showAllWorkCodes && (
+        <WorkCodeModal rows={workCodesAll} onClose={() => setShowAllWorkCodes(false)} />
+      )}
     </div>
   );
 }

@@ -68,9 +68,9 @@ export default function Sidebar({ open, onClose }) {
         <div className="sidebar-foot">
           <div className="foot-row">
             <span className="dot" />
-            Connected to Neon
+            Connected · live data
           </div>
-          <div className="foot-sub">Postgres · read-only</div>
+          <div className="foot-sub">Read-only access</div>
         </div>
       </aside>
     </>

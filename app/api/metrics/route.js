@@ -25,6 +25,23 @@ export async function GET(request) {
     const a = andSql(f.clauses);
     const params = f.params;
 
+    // A WHERE that respects date + work_code but IGNORES the platform filter —
+    // used by the "all work codes" modal so its own IA/EZ toggle is always
+    // meaningful regardless of the global platform selection.
+    const npClauses = [];
+    const npParams = [];
+    if (f.from && f.to) {
+      npParams.push(f.from);
+      npClauses.push(`${IST_DAY} >= $${npParams.length}`);
+      npParams.push(f.to);
+      npClauses.push(`${IST_DAY} <= $${npParams.length}`);
+    }
+    if (f.workCode) {
+      npParams.push(f.workCode);
+      npClauses.push(`r.work_code = $${npParams.length}`);
+    }
+    const npWhere = npClauses.length ? `WHERE ${npClauses.join(' AND ')}` : '';
+
     const [
       totals,
       timing,
@@ -32,6 +49,7 @@ export async function GET(request) {
       perHour,
       platformDist,
       workCodes,
+      workCodesAll,
       allWorkCodes,
       histogram,
       decisions,
@@ -127,20 +145,39 @@ export async function GET(request) {
         params
       ),
 
-      // Work-code leaderboard (form types)
+      // Work-code leaderboard (form types) — full list; the chart shows the
+      // top slice, the "all work codes" table shows every row.
       query(
         `
         SELECT
           COALESCE(NULLIF(r.work_code, ''), 'Unknown') AS work_code,
           COUNT(*)::int AS count,
+          COUNT(*) FILTER (WHERE r.platform = 'IA')::int AS ia,
+          COUNT(*) FILTER (WHERE r.platform = 'EZ')::int AS ez,
           ROUND(AVG(r.processing_time_sec)::numeric, 1) AS avg_total
         FROM inspection_results r
         ${w}
         GROUP BY 1
         ORDER BY 2 DESC
-        LIMIT 14
       `,
         params
+      ),
+
+      // Same leaderboard for the modal, but ignoring the platform filter so the
+      // modal's own IA/EZ toggle always has data to switch between.
+      query(
+        `
+        SELECT
+          COALESCE(NULLIF(r.work_code, ''), 'Unknown') AS work_code,
+          COUNT(*)::int AS count,
+          COUNT(*) FILTER (WHERE r.platform = 'IA')::int AS ia,
+          COUNT(*) FILTER (WHERE r.platform = 'EZ')::int AS ez
+        FROM inspection_results r
+        ${npWhere}
+        GROUP BY 1
+        ORDER BY 2 DESC
+      `,
+        npParams
       ),
 
       // All work codes (unfiltered) for the filter dropdown
@@ -280,6 +317,7 @@ export async function GET(request) {
       byHour,
       platformDist: platformDist.rows,
       workCodes: workCodes.rows,
+      workCodesAll: workCodesAll.rows,
       allWorkCodes: allWorkCodes.rows.map((r) => r.work_code),
       timeHistogram,
       decisions: decisionRows,
